@@ -179,3 +179,33 @@ class Solution:
 
         return reverseListHelper(head)
 ```
+## トレースの型（iterative 版）
+
+```py
+class Solution:
+    def reverseList(self, head: ListNode | None) -> ListNode | None:
+        node = head
+        previous = None
+        while node is not None:
+            node_next = node.next
+            node.next = previous
+            previous = node
+            node = node_next
+
+        return previous
+```
+
+ループ1周を1行にし、列は代入の順に並べる。ノードは値で呼ぶ。`node` の列は、次の行の `node` が兼ねるので書かない。
+
+例 1 → 2 → 3
+
+| 周 | node | node_next | 書き換え | previous |
+|---|---|---|---|---|
+| 1 | 1 | 2 | 1.next = None | 1 |
+| 2 | 2 | 3 | 2.next = 1 | 2 |
+| 3 | 3 | None | 3.next = 2 | 3 |
+| 終了 | None | | | return 3 |
+
+- 「書き換え」の列を縦に読むと、逆順のリスト（3 → 2 → 1 → None）がそのまま読める
+- 端のケース: head = None はループに入らず None を返す。1ノードは1周で 1.next = None、1 を返す
+- 口で言うときは、1周目のあとに不変条件を一度だけ言う: "previous is the head of the reversed part, and node is the head of the rest."
