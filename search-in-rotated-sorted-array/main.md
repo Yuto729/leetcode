@@ -249,8 +249,5 @@ class Solution:
         if left < len(nums) and nums[left] == target:
             return left
         
-        if nums[0] == target:
-            return 0
-        
         return -1
 ```

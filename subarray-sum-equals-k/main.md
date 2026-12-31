@@ -71,11 +71,20 @@ def countSubarrays(nums, k):
     left = 0
     
     for right in range(len(nums)):
+        # total = sum(nums[left: right]) 
+        # left <= right
         total += nums[right]
+        # total = sum(nums[left: right + 1]) 
         while total > k and left <= right:
             total -= nums[left]
             left += 1
-        # [left, right] の範囲内のすべての部分配列が条件を満たす
+        
+        # total = sum(nums[left: right + 1]) かつ total <= k
+        # left <= right + 1
+        # rightで終わる部分配列のうち、
+         # 始まりがleft..rightのものは和がk以下
+         # 始まりがleftよりも前のものは和がkを超える
+        # よって[left, right] の範囲内の部分配列が条件を満たす
         count += right - left + 1
     
     return count
@@ -97,3 +106,57 @@ class Solution:
         
         return count
 ```
+### 解き直し（2026-10-22）
+
+最初はインデックスのリストを持って `j > i` を1つずつ比べたが、`[0] * 20000, k = 0` で O(n²)（約3秒）になり TLE。個数だけ持ち、数えてから足す順にすると `i <= j` が自然に守られる。
+
+```py
+class Solution:
+    def subarraySum(self, nums: List[int], k: int) -> int:
+        # prefix_sum_to_count[s] = (これまでに見たiのうち、sum(nums[:i]) = sとなるものの個数)
+        prefix_sum_to_count = defaultdict(int)
+        prefix_sum_to_count[0] = 1
+        count = 0
+        prefix_sum = 0
+        for j in range(len(nums)):
+            # sum(nums[i:j + 1]) == k
+            # sum(nums[i: j + 1]) = sum(nums[:j+1]) - sum(nums[:i])
+            # count i that meets sum(nums[:i]) = sum(nums[:j+1]) - k (j >= i)
+            num = nums[j]
+            prefix_sum += num  # prefix_sum = sum(nums[:j + 1])
+            count += prefix_sum_to_count[prefix_sum - k]
+            prefix_sum_to_count[prefix_sum] += 1
+
+        return count
+```
+
+#### トレース
+
+`nums = [1, 1, 1]`, `k = 2`（答え 2）。初期状態 `{0: 1}`, `count = 0`
+
+| j | num | prefix_sum | prefix_sum − k | 辞書から取る数 | count | 足したあとの辞書 |
+|---|---|---|---|---|---|---|
+| 0 | 1 | 1 | −1 | 0 | 0 | {0:1, 1:1} |
+| 1 | 1 | 2 | 0 | 1（i = 0 → `[1,1]`） | 1 | {0:1, 1:1, 2:1} |
+| 2 | 1 | 3 | 1 | 1（i = 1 → `[1,1]`） | 2 | {0:1, 1:1, 2:1, 3:1} |
+
+`nums = [1, −1, 0]`, `k = 0`（答え 3）。初期状態 `{0: 1}`, `count = 0`
+
+| j | num | prefix_sum | prefix_sum − k | 辞書から取る数 | count | 足したあとの辞書 |
+|---|---|---|---|---|---|---|
+| 0 | 1 | 1 | 1 | 0 | 0 | {0:1, 1:1} |
+| 1 | −1 | 0 | 0 | 1（i = 0 → `[1,−1]`） | 1 | {0:2, 1:1} |
+| 2 | 0 | 0 | 0 | 2（i = 0 → `[1,−1,0]`、i = 2 → `[0]`） | 3 | {0:3, 1:1} |
+
+- j = 2 で 2 が取れるのは、累積和 0 が i = 0 と i = 2 の2回出ているから。位置は要らず、個数で足りる
+- j = 2 の時点で i = 3 はまだ辞書に無い（数えてから足すため）。これが `i <= j` の条件になる
+
+#### `{0: 1}` と「数えてから足す」を不変条件から導く
+
+j で終わる区間は `nums[i:j+1]`（i = 0..j）で、和は `prefix(j+1) − prefix(i)`（`prefix(i) = sum(nums[:i])`、`prefix(0) = 0`）。ここからループの不変条件が決まる。
+
+> j 回目で数える直前、辞書には prefix(0), …, prefix(j) の出現回数が入っている（i = 0..j の候補ちょうど）
+
+- **初期化**: j = 0 で数える直前に prefix(0) = 0 が入っている必要がある → `{0: 1}`。番兵ではなく i = 0（先頭から始まる区間）の prefix そのもの
+- **順番**: 数える時点で prefix(j+1) が入っていると i = j+1（長さ0の区間）まで数える → 数えてから足す
+- 例（`[3], k=3` が 0 になる、`[0,0,0], k=0` が 9 になる）は、この導出の確認に使う

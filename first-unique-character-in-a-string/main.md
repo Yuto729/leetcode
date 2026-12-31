@@ -112,3 +112,67 @@ class Solution:
 
         return -1
 ```
+### 1pass（ストリーム）をハッシュマップ + 双方向リストで書く
+
+Step2・Step3 は `OrderedDict` や `dict` の挿入順に頼っている。言語に依らず書くなら、中身を自分で作る。
+
+- 文字 → 双方向リストのノード、を dict で持つ。リストには「1回だけ出た文字」を出た順に並べる
+- 2回目が来たら、dict でノードを引いて O(1) でリストから外す。3回目以降は `seen_twice` で弾く
+- 答えはリストの先頭。番兵（`head` / `tail`）を置くと、外すときの端の場合分けが要らない
+- 検索を O(1) でやりたいが順序も管理したい → dict + 双方向リスト。LRU Cache と同じ形（違うのはノードの動かし方だけ。LRU はアクセスで末尾へ移し、あふれたら先頭を捨てる）
+
+時間: 1文字 O(1)、全体 O(n)。空間: O(k)（k は文字の種類）
+
+```py
+class Node:
+    def __init__(self, char: str = "", index: int = -1):
+        self.char = char
+        self.index = index
+        self.prev: Node | None = None
+        self.next: Node | None = None
+
+
+class FirstUniqueStream:
+    def __init__(self):
+        self.head = Node()  # 番兵
+        self.tail = Node()  # 番兵
+        self.head.next = self.tail
+        self.tail.prev = self.head
+        self.char_to_node: dict[str, Node] = {}
+        self.seen_twice: set[str] = set()
+        self.index = 0
+
+    def _append(self, node: Node) -> None:
+        last = self.tail.prev
+        last.next = node
+        node.prev = last
+        node.next = self.tail
+        self.tail.prev = node
+
+    def _remove(self, node: Node) -> None:
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def add(self, c: str) -> None:
+        if c in self.char_to_node:
+            self._remove(self.char_to_node.pop(c))
+            self.seen_twice.add(c)
+        elif c not in self.seen_twice:
+            node = Node(c, self.index)
+            self.char_to_node[c] = node
+            self._append(node)
+        self.index += 1
+
+    def first_unique_index(self) -> int:
+        if self.head.next is self.tail:
+            return -1
+        return self.head.next.index
+
+
+class Solution:
+    def firstUniqChar(self, s: str) -> int:
+        stream = FirstUniqueStream()
+        for c in s:
+            stream.add(c)
+        return stream.first_unique_index()
+```

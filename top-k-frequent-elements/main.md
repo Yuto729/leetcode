@@ -1,3 +1,6 @@
+---
+url: https://leetcode.com/problems/top-k-frequent-elements/
+---
 ## Step1
 ナイーブにそれぞれの数を数えたハッシュマップを作成したあと, valueをkeyにしてソートし, keyを上からk個取る.
 時間計算量: O(n + m logm + k). 3msくらいかかった.いろんな解法をあとで試してわかるが, 組み込みの`sorted`関数は普通に安定して速い.

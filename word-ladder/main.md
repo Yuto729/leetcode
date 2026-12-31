@@ -287,3 +287,80 @@ class Solution:
 
         return 0
 ```
+## 復習（2026-10-27）: 段ごとに数える版
+
+### queue と数の意味
+
+> ループの先頭で、queue = beginWord から数えて `num_of_words` 個目の単語として初めて届いた単語
+
+`num_of_words += 1` を `while queue:` の**先頭**に置く。これから処理する段が空でないと分かったときだけ足すので、ループの中でも、ループを抜けた後でも、`num_of_words` は「届いた最後の番号」のまま。
+
+```py
+class Solution:
+    def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+        def generate_neighbors(word):
+            for i in range(len(word)):
+                for c in string.ascii_lowercase:
+                    candidate = word[:i] + c + word[i + 1: ]
+                    yield candidate
+
+        word_set = set(wordList)
+        if endWord not in word_set:
+            return 0
+
+        queue = [beginWord]
+        visited = set()
+        num_of_words = 0
+        while queue:
+            next_level = []
+            num_of_words += 1
+            for word in queue:
+                if word == endWord:
+                    return num_of_words
+
+                for candidate in generate_neighbors(word):
+                    if candidate not in visited and candidate in word_set:
+                        next_level.append(candidate)
+                        visited.add(candidate)
+            queue = next_level
+            
+        return 0
+```
+
+- `visited = {beginWord}` で始めるとよい。beginWord が wordList にあると、隣の単語から beginWord がもう一度候補に入る（答えは変わらないが無駄）
+- 時間 O(N · L · 26 · L)（単語ごとに L × 26 個の候補、それぞれの文字列を作るのに O(L)）、空間 O(N · L)
+
+トレース（例1、答え 5）
+
+```
+num_of_words=1 queue=[hit] | hit==cog F | 次の段 [hot]
+num_of_words=2 queue=[hot] | 次の段 [dot, lot]
+num_of_words=3 queue=[dot, lot] | 次の段 [dog, log]
+num_of_words=4 queue=[dog, log] | 次の段 [cog]
+num_of_words=5 queue=[cog] | cog==cog T -> return 5
+```
+
+最初は `dog: cog num_of_words = 4` で止めていた。return の値まで追い切ると、ずれていないことを自分で確かめられる。
+
+### 段を作った後に足す書き方は、「最後まで繋いだ長さ」を聞かれると合わない
+
+```py
+length = 1
+queue = [beginWord]
+while queue:
+    ...（endWord なら return length。次の段を作る）
+    queue = next_level
+    length += 1   # 次の段が空でも足してしまう
+```
+
+- endWord に届いたときは、return が先なので正しい。届かないときは 0 を返すので、この問題ではずれが表に出ない
+- しかし「届かないときは、一番遠くまで繋いだ長さを返せ」のように、ループを抜けた後の `length` を使うと1つ多い。最後の段では次の段が空なのに `length += 1` しているから
+- queue の意味づけで言うと、「queue = length 個目の単語」は抜けた後も形の上では成り立つ（length 個目の単語は無いので空）。崩れているのは「length = 届いた最後の番号」という、後で使いたい意味のほう
+- 防ぎ方は2つ
+  1. 次の段が空でないときだけ足す（上の版のように `while queue:` の先頭で足す、または `if not next_level: break` を先に置く）
+  2. 番号を要素と一緒に持つ（Step1・Step3 の `(word, distance)`）
+- 変数の意味は、ループの中だけでなく、ループを抜けた後まで決めておく
+
+### 関連
+
+- [[leetcode/rotting-oranges/main|Rotting Oranges]]: 同じ「段ごとの BFS で数を数える」問題。届いたとき（全部腐ったとき）に `minutes` をそのまま返すので、最後の空の段で足した1分が答えに出る。時刻をオレンジと一緒に持つ版は [[leetcode/rotting-oranges/main#時刻をオレンジと一緒に持つ版（2026-10-27）|こちら]]

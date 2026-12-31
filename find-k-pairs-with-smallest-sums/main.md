@@ -1,6 +1,7 @@
 ---
 tags:
   - leetcode
+url: https://leetcode.com/problems/find-k-pairs-with-smallest-sums/
 ---
 
 ## Step1
@@ -173,3 +174,61 @@ class Solution:
         
         return k_pairs_with_smallest_sum
 ```
+### 解き直し（2026-10-23）: 不変条件
+
+```py
+class Solution:
+    def kSmallestPairs(self, nums1: List[int], nums2: List[int], k: int) -> List[List[int]]:
+        candidates = [(nums1[0] + nums2[0], 0, 0)]
+        visited = {(0, 0)}
+        k_smallest_pairs = []
+        # Invariants (true at the start of each loop):
+        # 1. k_smallest_pairs holds the first len(k_smallest_pairs) pairs in order of sum.
+        # 2. Every pair in candidates has a sum >= max(k_smallest_pairs).
+        # 3. For every pair (a, b) not taken yet, there is a pair (c, d) in candidates
+        #    that reaches (a, b) by moving right or down, so s(c, d) <= s(a, b).
+        #
+        # Why 1 holds (by contradiction):
+        #   Suppose a pair (a, b) not taken yet has s(a, b) < max(k_smallest_pairs).
+        #   By 3, some (c, d) in candidates has s(c, d) <= s(a, b).
+        #   By 2, max(k_smallest_pairs) <= s(c, d) <= s(a, b). This contradicts the assumption.
+        # Why 2 holds:
+        #   The last pair taken was the minimum of the heap, so everything left is >= it.
+        #   New pairs are its right or lower neighbors, so their sums are >= it too.
+        # Termination: when len(k_smallest_pairs) == k, invariant 1 gives the answer.
+        while candidates and len(k_smallest_pairs) < k:
+            _, i, j = heapq.heappop(candidates)
+            k_smallest_pairs.append([nums1[i], nums2[j]])
+            if i + 1 < len(nums1) and (i + 1, j) not in visited:
+                heapq.heappush(candidates, (nums1[i + 1] + nums2[j], i + 1, j))
+                visited.add((i + 1, j))
+            if j + 1 < len(nums2) and (i, j + 1) not in visited:
+                heapq.heappush(candidates, (nums1[i] + nums2[j + 1], i, j + 1))
+                visited.add((i, j + 1))
+
+        return k_smallest_pairs
+```
+
+```
+nums1 = [1, 7, 11], nums2 = [2, 4, 6]
+
+    2  4  6
+   _________
+1 | 3  5  7
+7 | 9  11 13
+11| 13 15 17
+
+popped    candidates    new k_smallest_pairs
+            0,0            []
+  0,0      1,0 0,1        1,2
+  0,1      0,2 1,1 1,0    1,4
+  0,2      1,2 1,1 1,0    1,6
+  (k = 3 なのでここで return)
+  1,0      1,2 1,1 2,0    7,2
+  1,1      1,2 2,0 2,1    7,4
+  1,2      2,0 2,1 2,2    7,6
+  2,0      2,1 2,2        11,2
+```
+
+- 取り出し済みの領域は長方形ではなく階段の形（行も列もソート済みの行列なので）。[[leetcode/search-a-2d-matrix-ii/main|Search a 2D Matrix II]] と同じ構造
+- 各行の先頭 `(i, 0)` を最初に `min(k, len(nums1))` 個入れ、取り出したら右隣だけ足すと、道が1本になり visited が要らない

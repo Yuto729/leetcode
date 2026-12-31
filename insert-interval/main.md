@@ -216,6 +216,8 @@ class Solution:
         return result
 ```
 
+B'. Sweep Line + 二分探索（ソートし直さない）: Step3 の下に書いた
+
 C. 二分探索だけを使う
 重なる区間の範囲 [left, right]を直接求める。「最初に終了時刻 >= newInterval[0]となる時刻」「最後にnewInterval[1] >= 開始時刻」となるインデックスをそれぞれ求める。
 それぞれ、`bisect_left(終了時刻の配列, newInterval[0])`, `bisect_right(開始時刻の配列, newInterval[1]) - 1`になる
@@ -413,6 +415,64 @@ class Solution:
         merged_intervals.extend(intervals[i: ])
         return merged_intervals
 ```
+### 前・重なる・後に振り分けてからまとめる
+time: O(N)
+space: O(N)
+上の while 3段と同じ考え方を、1回のループで before / overlap / after に振り分ける形にした。どの区間がどこに行くかが1か所にまとまっていて読みやすい。
+- 「前」（`end < new_start`）と「後」（`start > new_end`）をはっきり判定し、どちらでもないものを overlap にする。`[1,5]` と `[5,6]` は overlap になる
+- overlap は連続して並び、開始も終了も昇順なので、まとめた区間は `overlap[0][0]` と `overlap[-1][1]` だけで決まる
+- overlap のリストのぶんメモリを余分に使う
+```py
+class Solution:
+    def insert(self, intervals: List[List[int]], newInterval: List[int]) -> List[List[int]]:
+        new_start, new_end = newInterval
+        before, overlap, after = [], [], []
+        for interval in intervals:
+            if interval[1] < new_start:
+                before.append(interval)
+            elif interval[0] > new_end:
+                after.append(interval)
+            else:
+                overlap.append(interval)
+
+        if overlap:
+            new_start = min(new_start, overlap[0][0])
+            new_end = max(new_end, overlap[-1][1])
+        return before + [[new_start, new_end]] + after
+```
+
+### Sweep Line + 二分探索（ソートし直さない）
+time: O(N)
+space: O(N)
+既存の区間は重なりがなくソート済みなので、そこから作るイベント列 (s₁, e₁, s₂, e₂, …) は最初からソート済み。新しい区間の2つのイベントを、`bisect_left` で位置を探して `list.insert` で差し込めば、ソートし直さずにスイープできる（`insort` を使えば1行で同じことができる）。
+- キーを `(位置, -diff)` にすると、同じ位置では開始が先になり、端が触れている区間（`[1,5]` と `[5,6]`）もマージされる
+- 位置を探すのは O(log N) だが、リストへの挿入はずらしで O(N)。イベント列の作成もスイープも O(N) なので全体 O(N)
+- `heapq.merge(既存のイベント, 新しい2つ)` でマージしても同じ
+- やっていることは Step3 の3段の走査をイベント列の形にしたもの。O(N) を求められたら3段のほうが短く境界もはっきりする
+```py
+class Solution:
+    def insert(self, intervals: List[List[int]], newInterval: List[int]) -> List[List[int]]:
+        events = []
+        for start, end in intervals:
+            events.append((start, -1))  # (位置, -diff)
+            events.append((end, 1))
+        for event in ((newInterval[0], -1), (newInterval[1], 1)):
+            index = bisect_left(events, event)
+            events.insert(index, event)
+
+        current_start = 0
+        count = 0
+        result = []
+        for time, neg_diff in events:
+            if count == 0:
+                current_start = time
+            count -= neg_diff
+            if count == 0:
+                result.append([current_start, time])
+
+        return result
+```
+
 ## 類題
 
 本リポジトリで解いた関連問題：

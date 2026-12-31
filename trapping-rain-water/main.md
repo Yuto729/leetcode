@@ -15,6 +15,59 @@ Constraints:
 - 1 <= n <= 2 * 10^4
 - 0 <= height[i] <= 10^5
 
+## 解き直しメモ（2026-10-16）
+
+### トレースは表で、index の順に埋める
+配列をループの順に書いてあとから反転すると、読み違える（右から作る配列の右端で2回間違えた）。
+列を「i / height / left / right / min / water」にして、index 0 から全行を埋める。right の列は index n-1 から順に埋める。
+
+height = [0,1,0,2,1,0,1,3,2,1,2,1]、left / right は i を含まない最大値
+
+| i | height | left | right | min | water |
+|---|---|---|---|---|---|
+| 0 | 0 | 0 | 3 | 0 | 0 |
+| 1 | 1 | 0 | 3 | 0 | 0 |
+| 2 | 0 | 1 | 3 | 1 | 1 |
+| 3 | 2 | 1 | 3 | 1 | 0 |
+| 4 | 1 | 2 | 3 | 2 | 1 |
+| 5 | 0 | 2 | 3 | 2 | 2 |
+| 6 | 1 | 2 | 3 | 2 | 1 |
+| 7 | 3 | 2 | 2 | 2 | 0 |
+| 8 | 2 | 3 | 2 | 2 | 0 |
+| 9 | 1 | 3 | 2 | 2 | 1 |
+| 10 | 2 | 3 | 1 | 1 | 0 |
+| 11 | 1 | 3 | 0 | 0 | 0 |
+
+合計 6。
+
+テストケースは期待値つきで、分岐ごとの最小ケースから挙げる。「同じように」と省かない。
+- `[1] -> 0`、`[0,0,0] -> 0`、`[0,100000] -> 0`
+- `[1,0,1] -> 1`（水がたまる最小）、`[1,0,2] -> 1`（左右の壁の高さが違う最小）
+- `[1,2,3] -> 0`（単調増加）、`[3,2,1] -> 0`（単調減少）
+
+計算量：時間 O(n)、空間 O(n)。
+
+### 深掘りへの英語の回答
+
+Q. Why is the water at index i equal to `min(leftMax, rightMax) - height[i]`?
+- 「wall」だけだと隣のバーに聞こえる。「その側で一番高いバー」と言う
+
+> The water level at index i is bounded by the tallest bar on its left and the tallest bar on its right — whichever is shorter. So the water at i is that level minus height[i], or zero if the bar itself is taller.
+
+Q. Can you do it in O(1) extra space?
+- どちらのポインタの位置の水を決めるのか、決めた後にどちらを動かすのか、計算量まで言う
+
+> I'll use two pointers, `left` and `right`, and keep `left_max` and `right_max` — the tallest bars seen so far from each side. If `left_max < right_max`, the water at `left` is decided by `left_max`, because the real max on its right is at least `right_max`, which is already taller. So I add `left_max - height[left]` and move `left` inward. Otherwise I do the same on the right side. It's O(n) time and O(1) space. Does that make sense?
+
+Q. When `left_max < right_max`, you haven't seen all the bars to the right of `left`. Why can you trust `right_max`?
+- right_max は「left より右の最大値」の下限。まだ見ていないバーはそれより高いことはあっても低いことはない
+- 本当の右側の最大値 >= right_max > left_max なので、min は left_max で決まる
+
+Q. その他に聞かれうること
+- left / right に i を含めたら？ → 含めれば `min - height >= 0` が常に成り立ち、`max(..., 0)` が要らない
+- Java なら？ → 合計は最大で約 2×10^4 × 10^5 = 2×10^9 で、int の上限に近い
+- 2次元なら？ → Trapping Rain Water II（heap）
+
 Approach
 ex. height = [0,1,0,2,1,0,1,3,2,1,2,1]で考える
 - i番目には水がどれくらい積み上がるかを考えて、それぞれのiについて足せばいけそう

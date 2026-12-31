@@ -35,7 +35,7 @@ Output: 3
 
 Edge Cases
 In: [1]
-Out: 1
+Out: 0（スタートがふさがっている）
 
 In: [[0,0],[0,1]]
 Out: 0

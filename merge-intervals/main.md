@@ -93,6 +93,61 @@ class Solution:
         return result
 ```
 
+### 解き直し（2026-10-22）: スイープ版
+
+開いている区間の数が 0 から 1 になったら始まり、0 に戻ったら終わり。
+
+```py
+class Solution:
+    def merge(self, intervals: list[list[int]]) -> list[list[int]]:
+        events = defaultdict(int)
+        for s, e in intervals:
+            events[s] += 1
+            events[e] -= 1
+
+        sorted_time = sorted(events)
+        num_concurrent_intervals = 0
+        current_start = None
+        merged_intervals = []
+        for time in sorted_time:
+            diff = events[time]
+            if num_concurrent_intervals == 0:
+                current_start = time
+
+            num_concurrent_intervals += diff
+            if num_concurrent_intervals == 0:
+                merged_intervals.append([current_start, time])
+
+        return merged_intervals
+```
+
+```
+|---|
+1   3
+  |-----|
+  2     6
+        |------|
+        6      10
+                    |---|
+                    15  18
+
+events = (1, +1), (2, +1), (3, -1), (6, 0), (10, -1), (15, +1), (18, -1)
+
+time  conn start  intervals
+ 1     1   1
+ 2     2
+ 3     1
+ 6     1
+ 10    0          [1,10]
+ 15    1  15
+ 18    0          [15,18]
+```
+
+- 端が接する区間（`[1,4],[4,5]`）: 4 で +1 と −1 が相殺して 0。数が 0 まで下がらないので1つにまとまる
+- 長さ0の区間（`[1,1]`）: 1 の値は 0。数が 0 のときに始まりを記録 → 足しても 0 → `[1,1]` を出力
+- 始まりでソートする解法とランダムな2万ケースで一致を確認
+- 同じ型: [[leetcode/meeting-rooms-ii/main|Meeting Rooms II]]、[[leetcode/maximum-coins-from-k-consecutive-bags/main|Maximum Coins From K Consecutive Bags]]
+
 ### Follow Up
 
 #### Insert Interval

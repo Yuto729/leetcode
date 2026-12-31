@@ -40,7 +40,7 @@ class Solution:
         MOD = 10 ** 9 + 7
         # arr[i]より小さい直近の左インデックス（なければ-1）
         left = [0] * n
-        # arr[i]より小さい直近の右インデックス（なければ-1）
+        # arr[i]以下の直近の右インデックス（なければn）
         right = [0] * n
         stack = []
         for i in range(n):
@@ -101,7 +101,7 @@ stack[-1]がarr[i]より狭義に小さい直近の左indexになる。
 - **LC 84. Largest Rectangle in Histogram**: 各棒について「左右でこれより低い棒」までの距離を求めて面積の最大を取る。本問の双子。
 - **LC 85. Maximal Rectangle**: 84 を 2D に拡張。各行をヒストグラムとして処理。
 - **LC 496. Next Greater Element I** / **LC 503. Next Greater Element II** (循環): 単調スタックの基本形。
-- **LC 739. Daily Temperatures**: 各日について次に温度が上がる日までの日数。Next Greater の典型。
+- **LC 739. Daily Temperatures**（[[leetcode/daily-temperatures/main|ノート]]）: 各日について次に温度が上がる日までの日数。Next Greater の典型。
 - **LC 901. Online Stock Span**: ストリーミングで Next Greater を更新。
 - **LC 2104. Sum of Subarray Ranges**: 本問 (min) と max の差の総和。本問の解法を min/max 両方で動かす。
 - **LC 1856. Maximum Subarray Min-Product**: 各要素が最小となる範囲 × その範囲の和の最大。本問とprefix sumの組合せ。

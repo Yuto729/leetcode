@@ -1,3 +1,6 @@
+---
+url: https://leetcode.com/problems/container-with-most-water/
+---
 11. Container With Most Water
 You are given an integer array height of length n. There are n vertical lines drawn such that the two endpoints of the ith line are (i, 0) and (i, height[i]).
 
@@ -203,3 +206,25 @@ class Solution:
 ```
 
 - left_wall, right_wallの方がいいか
+### 正しさの理由と不変条件（2026-10-23）
+
+面積は以下の式で考えることができる
+area = min(h(left), h(right)) * (right - left)
+
+例を[1,8,6,2,5,4,8,3,7]とし、
+最初に一番広く枠をとる
+start = 0, n - 1 (n = len(height))
+area = min(h(0), h(n - 1)) * (n - 1)
+h(0) < h(n - 1)なので
+area = h(0) * (n - 1)
+右に任意の大きさ動かすと
+area = min(h(0), h(right')) * right'(right' < n - 1) < h(0) * (n - 1)なのでこれ以上右側を動かすことで改善ができない
+よって左を動かす
+area = min(h(1), h(n - 1)) * ...
+このように左右の壁を比較して小さい方を動かす
+
+不変条件
+- 未探索領域: [left, right]
+- [left, right]の外側の壁を使うペアはどのペアも面積がbest以下である
+
+同じ「1回の比較で片方を捨てる」形: [[leetcode/search-a-2d-matrix-ii/main|Search a 2D Matrix II]]、[[leetcode/3sum/main|3Sum]]
