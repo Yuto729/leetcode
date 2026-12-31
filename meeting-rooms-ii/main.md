@@ -1,3 +1,6 @@
+---
+url: https://leetcode.com/problems/meeting-rooms-ii/
+---
 Given an array of meeting time intervals intervals where intervals[i] = [start_i, end_i], return the minimum number of conference rooms required.
 
 Example 1:
@@ -12,6 +15,164 @@ Constraints:
 - 1 <= intervals.length <= 10^4
 - 0 <= start_i < end_i <= 10^6
 
+## 解き直し（2026-12-31）: 電車とホームの割り当て
+
+### 問題設定
+面接で聞かれる想定で、曖昧な問題文から始めた。
+
+> Trains come in and out all day, and each one needs a platform while it's at the station. We have the schedule for the day. We'd like to know how many platforms the station needs so that no train has to wait.
+
+追加の質問: どの電車がどのホームに入るかも返すには、どう変えるか。
+
+### 最初に確認すること
+- スケジュールの中身は何か。到着時刻だけか、出発時刻もあるか。電車は着いたらすぐ出発するのか
+    - → 到着と出発の組。到着から出発まではホームを使う
+- wait とは何か。到着と出発に差があることか、前の電車が出る前に次の電車が来ることか
+    - → 後者。着いたときにホームがすべて埋まっていて入れないこと
+- 空いているホームならどれに入ってもよいか。電車ごとにホームが決まっているなら、ホームごとに時間の重なりを調べる別の問題になる
+    - → どれに入ってもよい
+- ある電車の出発と同じ時刻に着いた電車は、同じホームに入れるか
+    - → 入れる
+- 返すのはホームの最小数だけか、割り当てもか
+    - → まず数だけ。次に割り当ても
+
+数だけなら Step3 の sweep line がそのまま使える。
+
+どの電車も、元の問題の制約と同じく到着 < 出発とする。到着と出発が同じ時刻の電車があると、解法1と解法2は出発を先に処理するので動かない。
+
+### 考えたこと
+割り当ても返そうとして、最初は sweep line のイベントに電車の番号を足した。`+1 / -1` を足していくだけでは同時に何本いるかしか分からず、どのホームが空いたかが分からないので手が止まった。
+
+そこで、どのホームに入るかのルールを先に決めた。次の電車は、今空いているホームのどれか1つに入る。空きがなければホームを1つ増やす。
+
+解法は、何に注目するかで2つに分かれる。
+- ホームに注目する: 時刻を順に進め、空いているホームをリストに出し入れする。駅で起きることをそのまま書けるので、一番シンプルに感じた
+- 電車に注目する: 電車を到着順に見て、一番早く空くホームに入れるかを heap で調べる
+
+### 解法1: 時刻を進めて、空いているホームを管理する
+電車が到着または出発する時刻だけを順に見る。各時刻では、出発する電車のホームを空けてから、到着した電車を入れる。
+
+```py
+def assign_platforms(schedule: list[list[int]]) -> tuple[int, dict[int, int]]:
+    arrivals = defaultdict(list)
+    departures = defaultdict(list)
+    for train, (arrive, depart) in enumerate(schedule):
+        arrivals[arrive].append(train)
+        departures[depart].append(train)
+
+    empty_platforms = []
+    num_platforms = 0
+    train_to_platform = {}
+    for time in sorted(set(arrivals) | set(departures)):
+        for train in departures[time]:
+            empty_platforms.append(train_to_platform[train])
+        for train in arrivals[time]:
+            if empty_platforms:
+                train_to_platform[train] = empty_platforms.pop()
+            else:
+                num_platforms += 1
+                train_to_platform[train] = num_platforms
+    return num_platforms, train_to_platform
+```
+
+- 時刻の重複は除く。同じ時刻を2回処理すると、1つのホームを2回空けてしまう
+- 二重ループを見て `O(n^2)` と早とちりした。内側のループは、全時刻を合わせて出発 n 回、到着 n 回しか回らない。掛け算ではなく足し算で `O(n)`
+- 時刻の並べ替えに `O(n log n)` かかるので、全体は Time: `O(n log n)`, Space: `O(n)`
+
+### 解法2: sweep line に空いているホームのリストを足す
+イベントを `(時刻, +1 / -1, 電車の番号)` にする。やっていることは解法1と同じで、時刻ごとにまとめないので辞書2つと重複の除去が要らない。
+
+```py
+def assign_platforms(schedule: list[list[int]]) -> tuple[int, dict[int, int]]:
+    events = []
+    for train, (arrive, depart) in enumerate(schedule):
+        events.append((arrive, +1, train))
+        events.append((depart, -1, train))
+    events.sort()  # 同じ時刻なら出発（-1）が先
+
+    empty_platforms = []
+    num_platforms = 0
+    train_to_platform = {}
+    for _, diff, train in events:
+        if diff == -1:
+            empty_platforms.append(train_to_platform[train])
+        elif empty_platforms:
+            train_to_platform[train] = empty_platforms.pop()
+        else:
+            num_platforms += 1
+            train_to_platform[train] = num_platforms
+    return num_platforms, train_to_platform
+```
+
+Time: `O(n log n)`, Space: `O(n)`
+
+### 解法3: heap で一番早く空くホームを探す
+heap に `(出発時刻, ホームの番号)` を入れる。
+
+```py
+def assign_platforms(schedule: list[list[int]]) -> tuple[int, dict[int, int]]:
+    trains = sorted(range(len(schedule)), key=lambda train: schedule[train][0])
+    platforms = []  # (最後に入った電車の出発時刻, ホームの番号)
+    train_to_platform = {}
+    for train in trains:
+        arrive, depart = schedule[train]
+        if platforms and platforms[0][0] <= arrive:
+            _, platform = heapq.heappop(platforms)
+        else:
+            platform = len(platforms) + 1
+        train_to_platform[train] = platform
+        heapq.heappush(platforms, (depart, platform))
+    return len(platforms), train_to_platform
+```
+
+- 先に `heappop()` すると、まだ空いていないホームまで heap から消える。先頭の `platforms[0]` を見てから取り出す
+- heap には、どのホームについても最後に入った電車の1件だけが残る。`len(platforms)` がホームの総数になるので、別に数えなくてよい
+
+Time: `O(n log n)`, Space: `O(n)`
+
+## 解き直し（2026-10-22）: dict で同時刻をまとめる版
+
+```py
+class Solution:
+    def minMeetingRooms(self, intervals: list[list[int]]) -> int:
+        events = defaultdict(int)
+        for start, end in intervals:
+            events[start] += 1
+            events[end] -= 1
+
+        sorted_time = sorted(events)
+        num_used_rooms = 0
+        max_required_rooms = 0
+        for time in sorted_time:
+            room_demand = events[time]
+            num_used_rooms += room_demand
+            max_required_rooms = max(max_required_rooms, num_used_rooms)
+
+        return max_required_rooms
+```
+
+```
+[[0,30],[5,10],[10,20]]
+
+0 --------------------30
+   5---10
+       10----20
+seek maximum number of concurrent intervals
+
+rooms    ________________
+      ___|              |___
+                            |____
+time  0  5  10  15   20    30
+
+events
+0: 1
+5: 1
+10: 0
+20: -1
+30: -1
+```
+
+同じ型を2回重ねたもの（傾きの変化を置く）は [[leetcode/maximum-coins-from-k-consecutive-bags/main|Maximum Coins From K Consecutive Bags]]。
 
 ## Step1
 最大で同時に何ルームが占有されるかを求めれば良い。前問の解き方と基本的には同じ
@@ -227,7 +388,6 @@ class Solution:
         
         return min_required_rooms
 ```
-
 
 ### 余談: Pythonの`int`はなぜ28バイトもあるのか
 mamo3grさんのPRでメモリ見積もりに `28 bytes/int` と書かれていて気になったので調べた。  
